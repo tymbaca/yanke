@@ -1,5 +1,5 @@
 @header package shaders
-@header import sg "lib:sokol/sokol/gfx"
+@header import sg "../sokol/sokol/gfx"
 
 @vs vs
 layout(binding=0) uniform vs_params {

@@ -1,7 +1,7 @@
 #+vet explicit-allocators
 package yanke
 
-import sapp "lib:sokol/sokol/app"
+import sapp "sokol/sokol/app"
 
 show_mouse :: proc(ctx: ^Context, enabled: bool) {
         sapp.show_mouse(enabled)

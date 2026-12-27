@@ -1,14 +1,11 @@
 #+vet explicit-allocators
 package yanke
 
-import "core:os"
-import "core:mem"
 import "base:runtime"
-import "core:log"
-import sapp "lib:sokol/sokol/app"
-import sg "lib:sokol/sokol/gfx"
-import sglue "lib:sokol/sokol/glue"
-import slog "lib:sokol/sokol/log"
+import sapp "sokol/sokol/app"
+import sg "sokol/sokol/gfx"
+import sglue "sokol/sokol/glue"
+import slog "sokol/sokol/log"
 import "shaders"
 
 run :: proc(

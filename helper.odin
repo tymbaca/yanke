@@ -2,8 +2,8 @@
 package yanke
 
 import "base:runtime"
-import sapp "lib:sokol/sokol/app"
-import sg "lib:sokol/sokol/gfx"
+import sapp "sokol/sokol/app"
+import sg "sokol/sokol/gfx"
 import "shaders"
 
 draw_grid :: proc(ctx: ^Context, cam: Camera, center: vec3, sections: int, interval: f32, color: Color) {

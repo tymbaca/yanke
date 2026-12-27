@@ -5,10 +5,10 @@ import "core:c"
 import stbi "vendor:stb/image"
 import "core:log"
 import "base:runtime"
-import "lib:gltf2"
+import "gltf2"
 import "shaders"
-import sg "lib:sokol/sokol/gfx"
-import sapp "lib:sokol/sokol/app"
+import sg "sokol/sokol/gfx"
+import sapp "sokol/sokol/app"
 
 Model :: struct {
 	vertex_buffer:      sg.Buffer,

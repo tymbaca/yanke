@@ -2,8 +2,8 @@
 package yanke
 
 import "base:runtime"
-import sg "lib:sokol/sokol/gfx"
-import sglue "lib:sokol/sokol/glue"
+import sg "sokol/sokol/gfx"
+import sglue "sokol/sokol/glue"
 
 Context :: struct {
 	allocator: runtime.Allocator,
