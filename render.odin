@@ -1,0 +1,63 @@
+#+vet explicit-allocators
+package yanke
+
+import "base:runtime"
+import sg "lib:sokol/sokol/gfx"
+import sglue "lib:sokol/sokol/glue"
+
+Context :: struct {
+	allocator: runtime.Allocator,
+
+	model_pipeline: sg.Pipeline,
+	line_pipeline:  sg.Pipeline,
+	line_buf:       sg.Buffer,
+	line_buf_len:   int,
+	line_vertices:  [dynamic]Line_Vertex,
+        lines_cam:      Camera,
+
+	pass_action: sg.Pass_Action,
+	sampler:     sg.Sampler,
+
+	keys_down:      #sparse[Keycode]Key_Event,
+	keys_up:        #sparse[Keycode]Key_Event,
+	mouse_absolute: vec2,
+	mouse_delta:    vec2,
+	mouse_down:     [Mouse_Button]Key_Event,
+	mouse_up:       [Mouse_Button]Key_Event,
+}
+
+Window_Desc :: struct {
+	title:  cstring,
+	width:  i32,
+	height: i32,
+}
+
+@(private)
+Key_Event :: struct {
+	on:    bool,
+	frame: u64,
+}
+
+vec4 :: [4]f32
+vec3 :: [3]f32
+vec2 :: [2]f32
+
+Color :: [4]u8
+
+color_to_vec4 :: proc(color: Color) -> (result: vec4) {
+	for val, i in color {
+		result[i] = f32(val) / 255.0
+	}
+
+	return result
+}
+
+begin_frame :: proc(r: ^Context) {
+	sg.begin_pass({action = r.pass_action, swapchain = sglue.swapchain()})
+}
+
+end_frame :: proc(ctx: ^Context) {
+        flush_lines(ctx)
+	sg.end_pass()
+	sg.commit()
+}

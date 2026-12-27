@@ -1,0 +1,159 @@
+#+vet explicit-allocators
+package yanke
+
+import "core:os"
+import "core:mem"
+import "base:runtime"
+import "core:log"
+import sapp "lib:sokol/sokol/app"
+import sg "lib:sokol/sokol/gfx"
+import sglue "lib:sokol/sokol/glue"
+import slog "lib:sokol/sokol/log"
+import "shaders"
+
+run :: proc(
+	ctx: ^Context,
+	userdata: $T,
+        window_desc: Window_Desc,
+	init: proc(_: ^Context, _: T),
+	loop: proc(_: ^Context, _: T),
+        allocator: runtime.Allocator,
+) {
+        ctx.allocator = allocator
+	data := User_Data(T) {
+		runtime_ctx = context,
+		ctx         = ctx,
+		userdata    = userdata,
+                init        = init,
+		loop        = loop,
+	}
+
+	sapp.run({
+		init_userdata_cb    = init_cb(T),
+		frame_userdata_cb   = frame_cb(T),
+		cleanup_userdata_cb = cleanup_cb(T),
+		event_userdata_cb   = on_event(T),
+		window_title        = window_desc.title,
+		width               = window_desc.width,
+		height              = window_desc.height,
+		user_data           = &data,
+	})
+}
+
+quit :: proc(ctx: ^Context) {
+        sapp.request_quit()
+}
+
+delta_seconds :: proc(ctx: ^Context) -> f64 {
+        return sapp.frame_duration_unfiltered()
+}
+
+frame_count :: proc(ctx: ^Context) -> u64 {
+        return sapp.frame_count()
+}
+
+@(private)
+User_Data :: struct($T: typeid) {
+	runtime_ctx: runtime.Context,
+	ctx:         ^Context,
+	userdata:    T,
+	init:        proc(ctx: ^Context, userdata: T),
+	loop:        proc(ctx: ^Context, userdata: T),
+}
+
+@(private)
+init_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
+	return proc "c" (ud_raw: rawptr) {
+                ud := (^User_Data(T))(ud_raw)
+                context = ud.runtime_ctx
+
+                sg.setup({environment = sglue.environment(), logger = {func = slog.func}})
+
+                ud.ctx.model_pipeline = sg.make_pipeline({
+                        shader = sg.make_shader(shaders.model_shader_desc(sg.query_backend())),
+                        layout = {
+                                attrs = {
+                                        shaders.ATTR_model_pos = {format = .FLOAT3},
+                                        shaders.ATTR_model_normal = {format = .FLOAT3},
+                                        shaders.ATTR_model_uv = {format = .FLOAT2},
+                                },
+                        },
+                        index_type = .UINT16,
+                        cull_mode = .NONE,
+                        depth = {compare = .LESS_EQUAL, write_enabled = true},
+                })
+
+                ud.ctx.line_pipeline = sg.make_pipeline({
+                        shader = sg.make_shader(shaders.line_shader_desc(sg.query_backend())),
+                        layout = {
+                                attrs = {
+                                        shaders.ATTR_line_pos = {format = .FLOAT3},
+                                        shaders.ATTR_line_color = {format = .FLOAT4},
+                                },
+                        },
+                        primitive_type = .LINES,
+                        depth = {compare = .LESS_EQUAL, write_enabled = true},
+                })
+
+                ud.ctx.sampler = sg.make_sampler({})
+
+                for v, i in ud.ctx.keys_up {
+                        ud.ctx.keys_up[i] = {true, 0}
+                }
+
+                ud.ctx.line_vertices = make([dynamic]Line_Vertex, ud.ctx.allocator)
+
+                ud.init(ud.ctx, ud.userdata)
+        }
+}
+
+@(private)
+cleanup_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
+	return proc "c" (ud_raw: rawptr) {
+                ud := (^User_Data(T))(ud_raw)
+                context = ud.runtime_ctx
+        }
+}
+
+@(private)
+frame_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
+	return proc "c" (ud_raw: rawptr) {
+                ud := (^User_Data(T))(ud_raw)
+                context = ud.runtime_ctx
+
+                ud.loop(ud.ctx, ud.userdata)
+                ud.ctx.mouse_delta = {}
+        }
+}
+
+@(private)
+on_event :: proc($T: typeid) -> proc "c" (ev: ^sapp.Event, ud_raw: rawptr) {
+	return proc "c" (ev: ^sapp.Event, ud_raw: rawptr) {
+                ud := (^User_Data(T))(ud_raw)
+                context = ud.runtime_ctx
+
+                current_frame := sapp.frame_count()
+
+                #partial switch ev.type {
+                case .KEY_DOWN:
+                        if !ev.key_repeat {
+                                ud.ctx.keys_down[Keycode(ev.key_code)] = {true, current_frame}
+                        }
+                        ud.ctx.keys_up[Keycode(ev.key_code)].on = false
+                case .KEY_UP:
+                        ud.ctx.keys_up[Keycode(ev.key_code)] = {true, current_frame}
+                        ud.ctx.keys_down[Keycode(ev.key_code)].on = false
+                case .MOUSE_MOVE:
+                        ud.ctx.mouse_delta += {ev.mouse_dx, ev.mouse_dy}
+                        ud.ctx.mouse_absolute = {ev.mouse_x, ev.mouse_y}
+                case .MOUSE_DOWN:
+                        if !ev.key_repeat {
+                                ud.ctx.mouse_down[Mouse_Button(ev.mouse_button)] = {true, current_frame}
+                        }
+                        ud.ctx.mouse_up[Mouse_Button(ev.mouse_button)].on = false
+                case .MOUSE_UP:
+                        ud.ctx.mouse_up[Mouse_Button(ev.mouse_button)] = {true, current_frame}
+                        ud.ctx.mouse_down[Mouse_Button(ev.mouse_button)].on = false
+                }
+        }
+}
