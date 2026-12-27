@@ -108,7 +108,7 @@ init_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
                 simgui.setup({})
 
                 io := imgui.GetIO()
-                io.ConfigFlags |= i32(imgui.ImGuiConfigFlags_.ImGuiConfigFlags_DockingEnable)
+                io.ConfigFlags |= {.DockingEnable}
         }
 }
 

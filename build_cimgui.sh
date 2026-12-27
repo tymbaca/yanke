@@ -97,6 +97,7 @@ cmake_args=(
     -DCMAKE_BUILD_TYPE=Release
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON
     -DBUILD_SHARED_LIBS=OFF
+    -DCMAKE_CXX_FLAGS=-DIMGUI_DISABLE_OBSOLETE_FUNCTIONS
 )
 if [ "$os" = "macos" ]; then
     cmake_args+=("-DCMAKE_OSX_ARCHITECTURES=$cmake_arch")
@@ -151,7 +152,7 @@ build_sokol_imgui() {
         macos)
             local flags=(
                 -c -x objective-c -arch "$cmake_arch"
-                -DIMPL -DSOKOL_METAL
+                -DIMPL -DSOKOL_METAL -DIMGUI_DISABLE_OBSOLETE_FUNCTIONS
                 -I "$SOKOL_DIR/c"
                 -I "$DCIMGUI_DIR/src-docking"
             )
@@ -168,7 +169,7 @@ build_sokol_imgui() {
             local ar_bin="${AR:-ar}"
             local flags=(
                 -pthread -fPIC -c
-                -DIMPL -DSOKOL_GLCORE
+                -DIMPL -DSOKOL_GLCORE -DIMGUI_DISABLE_OBSOLETE_FUNCTIONS
                 -I "$SOKOL_DIR/c"
                 -I "$DCIMGUI_DIR/src-docking"
             )
@@ -185,7 +186,7 @@ build_sokol_imgui() {
                 echo "error: Windows build needs MSVC cl/lib in PATH (run from a Developer Command Prompt)" >&2
                 exit 1
             fi
-            local cl_flags=(/nologo /c /DIMPL /DSOKOL_D3D11)
+            local cl_flags=(/nologo /c /DIMPL /DSOKOL_D3D11 /DIMGUI_DISABLE_OBSOLETE_FUNCTIONS)
             if [ "$variant" = "debug" ]; then
                 cl_flags+=(/D_DEBUG /Z7)
             else
