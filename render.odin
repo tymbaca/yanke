@@ -7,6 +7,7 @@ import sglue "sokol/sokol/glue"
 import simgui "sokol/sokol/imgui"
 
 Context :: struct {
+        // allocator can be used directly
 	allocator: runtime.Allocator,
 
 	model_pipeline: sg.Pipeline,

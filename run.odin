@@ -79,7 +79,7 @@ init_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
                                         shaders.ATTR_model_uv = {format = .FLOAT2},
                                 },
                         },
-                        index_type = .UINT16,
+                        index_type = .UINT32,
                         cull_mode = .NONE,
                         depth = {compare = .LESS_EQUAL, write_enabled = true},
                 })
