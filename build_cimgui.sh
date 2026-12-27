@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DCIMGUI_DIR="$SCRIPT_DIR/dcimgui"
+YANKE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CIMGUI_DIR="$YANKE_DIR/cimgui"
+DCIMGUI_DIR="$CIMGUI_DIR/dcimgui"
 DCIMGUI_REV="8e6bfc80880a6a3b8c253e62616da86e079197ed" # v1.93.0
+
+SOKOL_DIR="$YANKE_DIR/sokol/sokol"
+SOKOL_IMGUI_DIR="$SOKOL_DIR/imgui"
 
 uname_s="$(uname -s)"
 uname_m="$(uname -m)"
@@ -11,11 +15,13 @@ uname_m="$(uname -m)"
 os=""
 arch=""
 ext=""
+backend=""
 cmake_arch=""
 case "$uname_s" in
     Darwin)
         os="macos"
         ext="a"
+        backend="metal"
         case "$uname_m" in
             arm64|aarch64)
                 arch="arm64"
@@ -34,6 +40,7 @@ case "$uname_s" in
     Linux)
         os="linux"
         ext="a"
+        backend="gl"
         case "$uname_m" in
             x86_64|amd64)
                 arch="x64"
@@ -50,6 +57,7 @@ case "$uname_s" in
     MINGW*|MSYS*|CYGWIN*|Windows_NT)
         os="windows"
         ext="lib"
+        backend="d3d11"
         case "$uname_m" in
             x86_64|amd64)
                 arch="x64"
@@ -69,7 +77,7 @@ case "$uname_s" in
         ;;
 esac
 
-OUT="$SCRIPT_DIR/libimgui_${os}_${arch}.${ext}"
+OUT="$CIMGUI_DIR/libimgui_${os}_${arch}.${ext}"
 BUILD_DIR="$DCIMGUI_DIR/build-${os}-${arch}"
 
 if [ ! -d "$DCIMGUI_DIR/.git" ]; then
@@ -124,3 +132,77 @@ fi
 
 cp "$SRC_LIB" "$OUT"
 echo "built $OUT"
+
+to_win_path() {
+    if command -v cygpath >/dev/null 2>&1; then
+        cygpath -m "$1"
+    else
+        printf '%s' "$1"
+    fi
+}
+
+build_sokol_imgui() {
+    local variant="$1"
+    local src="$SOKOL_DIR/c/sokol_imgui.c"
+    local obj="$BUILD_DIR/sokol_imgui_${variant}.o"
+    local out="$SOKOL_IMGUI_DIR/sokol_imgui_${os}_${arch}_${backend}_${variant}.${ext}"
+
+    case "$os" in
+        macos)
+            local flags=(
+                -c -x objective-c -arch "$cmake_arch"
+                -DIMPL -DSOKOL_METAL
+                -I "$SOKOL_DIR/c"
+                -I "$DCIMGUI_DIR/src-docking"
+            )
+            if [ "$variant" = "debug" ]; then
+                flags+=(-g)
+            else
+                flags+=(-O2 -DNDEBUG)
+            fi
+            clang "${flags[@]}" "$src" -o "$obj"
+            ar rcs "$out" "$obj"
+            ;;
+        linux)
+            local cc_bin="${CC:-cc}"
+            local ar_bin="${AR:-ar}"
+            local flags=(
+                -pthread -fPIC -c
+                -DIMPL -DSOKOL_GLCORE
+                -I "$SOKOL_DIR/c"
+                -I "$DCIMGUI_DIR/src-docking"
+            )
+            if [ "$variant" = "debug" ]; then
+                flags+=(-g)
+            else
+                flags+=(-O2 -DNDEBUG)
+            fi
+            "$cc_bin" "${flags[@]}" "$src" -o "$obj"
+            "$ar_bin" rcs "$out" "$obj"
+            ;;
+        windows)
+            if ! command -v cl >/dev/null 2>&1; then
+                echo "error: Windows build needs MSVC cl/lib in PATH (run from a Developer Command Prompt)" >&2
+                exit 1
+            fi
+            local cl_flags=(/nologo /c /DIMPL /DSOKOL_D3D11)
+            if [ "$variant" = "debug" ]; then
+                cl_flags+=(/D_DEBUG /Z7)
+            else
+                cl_flags+=(/O2 /DNDEBUG)
+            fi
+            cl "${cl_flags[@]}" \
+                "/I$(to_win_path "$SOKOL_DIR/c")" \
+                "/I$(to_win_path "$DCIMGUI_DIR/src-docking")" \
+                "$(to_win_path "$src")" \
+                "/Fo$(to_win_path "$obj")"
+            lib /nologo "/OUT:$(to_win_path "$out")" "$(to_win_path "$obj")"
+            ;;
+    esac
+
+    echo "built $out"
+}
+
+for variant in debug release; do
+    build_sokol_imgui "$variant"
+done

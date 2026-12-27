@@ -2325,7 +2325,7 @@ foreign imgui {
 	@(link_name="igStyleColorsDark") StyleColorsDark :: proc(dst: ^ImGuiStyle) ---
 	@(link_name="igStyleColorsLight") StyleColorsLight :: proc(dst: ^ImGuiStyle) ---
 	@(link_name="igStyleColorsClassic") StyleColorsClassic :: proc(dst: ^ImGuiStyle) ---
-	@(link_name="igBegin") Begin :: proc(name: cstring, p_open: ^c.bool, flags: ImGuiWindowFlags) -> c.bool ---
+	@(link_name="igBegin") Begin :: proc(name: cstring, p_open: ^c.bool = nil, flags: ImGuiWindowFlags = {}) -> c.bool ---
 	@(link_name="igEnd") End :: proc() ---
 	@(link_name="igBeginChild") BeginChild :: proc(str_id: cstring, size: ImVec2, child_flags: ImGuiChildFlags, window_flags: ImGuiWindowFlags) -> c.bool ---
 	@(link_name="igBeginChildID") BeginChildID :: proc(id: ImGuiID, size: ImVec2, child_flags: ImGuiChildFlags, window_flags: ImGuiWindowFlags) -> c.bool ---
@@ -2507,7 +2507,7 @@ foreign imgui {
 	@(link_name="igSliderFloatEx") SliderFloatEx :: proc(label: cstring, v: ^c.float, v_min: c.float, v_max: c.float, format: cstring, flags: ImGuiSliderFlags) -> c.bool ---
 	@(link_name="igSliderFloat2") SliderFloat2 :: proc(label: cstring, v: ^c.float, v_min: c.float, v_max: c.float) -> c.bool ---
 	@(link_name="igSliderFloat2Ex") SliderFloat2Ex :: proc(label: cstring, v: ^c.float, v_min: c.float, v_max: c.float, format: cstring, flags: ImGuiSliderFlags) -> c.bool ---
-	@(link_name="igSliderFloat3") SliderFloat3 :: proc(label: cstring, v: ^c.float, v_min: c.float, v_max: c.float) -> c.bool ---
+	@(link_name="igSliderFloat3") SliderFloat3 :: proc(label: cstring, v: [^]c.float, v_min: c.float = 0.1, v_max: c.float = 10) -> c.bool ---
 	@(link_name="igSliderFloat3Ex") SliderFloat3Ex :: proc(label: cstring, v: ^c.float, v_min: c.float, v_max: c.float, format: cstring, flags: ImGuiSliderFlags) -> c.bool ---
 	@(link_name="igSliderFloat4") SliderFloat4 :: proc(label: cstring, v: ^c.float, v_min: c.float, v_max: c.float) -> c.bool ---
 	@(link_name="igSliderFloat4Ex") SliderFloat4Ex :: proc(label: cstring, v: ^c.float, v_min: c.float, v_max: c.float, format: cstring, flags: ImGuiSliderFlags) -> c.bool ---

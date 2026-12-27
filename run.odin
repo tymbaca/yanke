@@ -6,6 +6,10 @@ import sapp "sokol/sokol/app"
 import sg "sokol/sokol/gfx"
 import sglue "sokol/sokol/glue"
 import slog "sokol/sokol/log"
+
+import cimgui "cimgui"
+import simgui "sokol/sokol/imgui"
+
 import "shaders"
 
 run :: proc(
@@ -101,6 +105,10 @@ init_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
                 ud.ctx.line_vertices = make([dynamic]Line_Vertex, ud.ctx.allocator)
 
                 ud.init(ud.ctx, ud.userdata)
+                simgui.setup({})
+
+                io := cimgui.GetIO()
+                io.ConfigFlags |= i32(cimgui.ImGuiConfigFlags_.ImGuiConfigFlags_DockingEnable)
         }
 }
 
@@ -109,6 +117,8 @@ cleanup_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
 	return proc "c" (ud_raw: rawptr) {
                 ud := (^User_Data(T))(ud_raw)
                 context = ud.runtime_ctx
+
+                simgui.shutdown()
         }
 }
 
@@ -117,6 +127,13 @@ frame_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
 	return proc "c" (ud_raw: rawptr) {
                 ud := (^User_Data(T))(ud_raw)
                 context = ud.runtime_ctx
+
+                simgui.new_frame({
+                        width = sapp.width(),
+                        height = sapp.height(),
+                        delta_time = sapp.frame_duration(),
+                        dpi_scale = sapp.dpi_scale(),
+                })
 
                 ud.loop(ud.ctx, ud.userdata)
                 ud.ctx.mouse_delta = {}
@@ -128,6 +145,10 @@ on_event :: proc($T: typeid) -> proc "c" (ev: ^sapp.Event, ud_raw: rawptr) {
 	return proc "c" (ev: ^sapp.Event, ud_raw: rawptr) {
                 ud := (^User_Data(T))(ud_raw)
                 context = ud.runtime_ctx
+
+                if ev != nil {
+                        simgui.handle_event(ev^)
+                }
 
                 current_frame := sapp.frame_count()
 

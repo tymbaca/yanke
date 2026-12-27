@@ -4,6 +4,7 @@ package yanke
 import "base:runtime"
 import sg "sokol/sokol/gfx"
 import sglue "sokol/sokol/glue"
+import simgui "sokol/sokol/imgui"
 
 Context :: struct {
 	allocator: runtime.Allocator,
@@ -53,11 +54,14 @@ color_to_vec4 :: proc(color: Color) -> (result: vec4) {
 }
 
 begin_frame :: proc(r: ^Context) {
+        simgui.flush()
 	sg.begin_pass({action = r.pass_action, swapchain = sglue.swapchain()})
 }
 
 end_frame :: proc(ctx: ^Context) {
         flush_lines(ctx)
+        simgui.draw()
+
 	sg.end_pass()
 	sg.commit()
 }
