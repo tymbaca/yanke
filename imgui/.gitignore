@@ -1,1 +1,3 @@
 dcimgui/
+*.a
+*.lib
