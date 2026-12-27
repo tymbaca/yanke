@@ -18,3 +18,25 @@ camera_to_matrix :: proc(cam: Camera, aspect: f32) -> mat4 {
 
         return proj * view
 }
+
+begin_camera :: proc(ctx: ^Context, cam: Camera) {
+        ctx.current_cam = cam
+}
+
+end_camera :: proc(ctx: ^Context) {
+        flush_lines(ctx)
+        ctx.current_cam = nil
+}
+
+Camera_2D :: struct #all_or_none {
+        rect: Rect,
+}
+
+begin_camera_2d :: proc(ctx: ^Context, cam: Camera_2D) {
+        ctx.current_cam_2d = cam
+}
+
+end_camera_2d :: proc(ctx: ^Context) {
+        flush_textures(ctx)
+        ctx.current_cam_2d = nil
+}

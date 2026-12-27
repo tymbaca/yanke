@@ -21,18 +21,18 @@ Model_Part :: struct {
 	vertex_buffer: sg.Buffer,
 	index_buffer:  sg.Buffer,
 	index_count:   int,
-	texture_view:  sg.View,
+	texture:       Texture,
 }
 
 Model :: struct {
 	parts: []Model_Part,
 }
 
-load_model :: proc(r: ^Context, data: ^gltf2.Data, allocator: runtime.Allocator) -> (model: Model) {
+load_model :: proc(ctx: ^Context, data: ^gltf2.Data, allocator: runtime.Allocator) -> (model: Model) {
 	instances := gltf_collect_mesh_instances(data, allocator)
 	defer delete(instances)
 
-	textures := make([]sg.View, len(data.materials), allocator)
+	textures := make([]Texture, len(data.materials), allocator)
 	defer delete(textures, allocator)
 
 	parts := make([dynamic]Model_Part, allocator)
@@ -48,20 +48,21 @@ load_model :: proc(r: ^Context, data: ^gltf2.Data, allocator: runtime.Allocator)
 	return
 }
 
-draw_model :: proc(r: ^Context, cam: Camera, model: Model, trans: Transform) {
+draw_model :: proc(ctx: ^Context, model: Model, trans: Transform) {
 	if len(model.parts) == 0 do return
+        assert(ctx.current_cam != nil)
 
-	sg.apply_pipeline(r.model_pipeline)
+	sg.apply_pipeline(ctx.model_pipeline)
 	vs_params := shaders.Vs_Params{
-		view_proj = transmute([16]f32)camera_to_matrix(cam, sapp.widthf() / sapp.heightf()),
+		view_proj = transmute([16]f32)camera_to_matrix(ctx.current_cam.?, sapp.widthf() / sapp.heightf()),
 		model     = transmute([16]f32)transform_to_matrix(trans),
 	}
 	for part in model.parts {
 		sg.apply_bindings({
 			vertex_buffers = {0 = part.vertex_buffer},
 			index_buffer   = part.index_buffer,
-			views          = {0 = part.texture_view},
-			samplers       = {0 = r.sampler},
+			views          = {0 = part.texture.view},
+			samplers       = {0 = ctx.sampler},
 		})
 		sg.apply_uniforms(shaders.UB_vs_params, range(&vs_params))
 		sg.draw(0, part.index_count, 1)
@@ -174,7 +175,7 @@ gltf_load_primitive :: proc(
 	data: ^gltf2.Data,
 	prim: gltf2.Mesh_Primitive,
 	world: mat4,
-	textures: []sg.View,
+	textures: []Texture,
 	allocator: runtime.Allocator,
 ) -> (part: Model_Part, ok: bool) {
 	pos_i, has_pos := prim.attributes["POSITION"]
@@ -224,25 +225,26 @@ gltf_load_primitive :: proc(
 		data  = {ptr = raw_data(indices), size = c.size_t(len(indices) * size_of(u32))},
 	})
 	part.index_count = index_count
-	part.texture_view = gltf_primitive_texture(data, prim, textures)
+
+        part.texture = gltf_primitive_texture(data, prim, textures)
 	ok = index_count > 0
 	return
 }
 
 @(private)
-gltf_primitive_texture :: proc(data: ^gltf2.Data, prim: gltf2.Mesh_Primitive, cache: []sg.View) -> sg.View {
+gltf_primitive_texture :: proc(data: ^gltf2.Data, prim: gltf2.Mesh_Primitive, cache: []Texture) -> Texture {
 	if mat_i, has_mat := prim.material.?; has_mat {
 		if cache[mat_i] != {} do return cache[mat_i]
-		if view, ok := gltf_material_texture(data, mat_i); ok {
-			cache[mat_i] = view
-			return view
+		if texture, ok := gltf_material_texture(data, mat_i); ok {
+			cache[mat_i] = texture
+			return texture
 		}
 	}
 	return make_white_texture()
 }
 
 @(private)
-gltf_material_texture :: proc(data: ^gltf2.Data, mat_i: u32) -> (view: sg.View, ok: bool) {
+gltf_material_texture :: proc(data: ^gltf2.Data, mat_i: u32) -> (texture: Texture, ok: bool) {
 	mr := data.materials[mat_i].metallic_roughness.? or_return
 	ti := mr.base_color_texture.? or_return
 	src := data.textures[ti.index].source.? or_return
@@ -257,21 +259,29 @@ gltf_material_texture :: proc(data: ^gltf2.Data, mat_i: u32) -> (view: sg.View, 
 		return
 	}
 	defer stbi.image_free(pixels)
+
 	return upload_texture(w, h, pixels), true
 }
 
 @(private)
-make_white_texture :: proc() -> sg.View {
+make_white_texture :: proc() -> Texture {
 	white := [4]u8{255, 255, 255, 255}
 	return upload_texture(1, 1, &white)
 }
 
 @(private)
-upload_texture :: proc(w, h: c.int, pixels: rawptr) -> sg.View {
+upload_texture :: proc(w, h: c.int, pixels: rawptr) -> Texture {
 	image := sg.make_image({
 		width  = w,
 		height = h,
 		data   = {ptr = pixels, size = c.size_t(w) * c.size_t(h) * 4},
 	})
-	return sg.make_view({texture = {image = image}})
+        view := sg.make_view({texture = {image = image}})
+
+        return {
+                width = auto_cast w,
+                height = auto_cast h,
+                view = view,
+                image = image,
+        }
 }

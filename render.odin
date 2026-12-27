@@ -15,7 +15,9 @@ Context :: struct {
 	line_buf:       sg.Buffer,
 	line_buf_len:   int,
 	line_vertices:  [dynamic]Line_Vertex,
-        lines_cam:      Camera,
+
+        current_cam:    Maybe(Camera),
+        current_cam_2d: Maybe(Camera_2D),
 
 	pass_action: sg.Pass_Action,
 	sampler:     sg.Sampler,
@@ -45,6 +47,9 @@ vec3 :: [3]f32
 vec2 :: [2]f32
 
 Color :: [4]u8
+
+WHITE :: Color{255, 255, 255, 255}
+BLACK :: Color{0, 0, 0, 255}
 
 color_to_vec4 :: proc(color: Color) -> (result: vec4) {
 	for val, i in color {

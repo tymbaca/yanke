@@ -6,8 +6,9 @@ import sapp "sokol/sokol/app"
 import sg "sokol/sokol/gfx"
 import "shaders"
 
-draw_grid :: proc(ctx: ^Context, cam: Camera, center: vec3, sections: int, interval: f32, color: Color) {
+draw_grid :: proc(ctx: ^Context, center: vec3, sections: int, interval: f32, color: Color) {
         width := f32(sections) * interval
+        assert(ctx.current_cam != nil)
 
         start := center + {-width/2, 0, -width/2}
 
@@ -15,7 +16,7 @@ draw_grid :: proc(ctx: ^Context, cam: Camera, center: vec3, sections: int, inter
         line_start := start
         line_end := line_start + {width, 0, 0}
         for i in 0..=sections {
-                draw_line(ctx, cam, line_start, line_end, color)
+                draw_line(ctx, line_start, line_end, color)
 
                 line_start = line_start + {0, 0, interval}
                 line_end = line_start + {width, 0, 0}
@@ -25,7 +26,7 @@ draw_grid :: proc(ctx: ^Context, cam: Camera, center: vec3, sections: int, inter
         line_start = start
         line_end = line_start + {0, 0, width}
         for i in 0..=sections {
-                draw_line(ctx, cam, line_start, line_end, color)
+                draw_line(ctx, line_start, line_end, color)
                 
                 line_start = line_start + {interval, 0, 0}
                 line_end = line_start + {0, 0, width}
@@ -37,14 +38,21 @@ Line_Vertex :: struct {
         color: vec4,
 }
 
-draw_line :: proc(ctx: ^Context, cam: Camera, start, end: vec3, color: Color) {
+draw_line :: proc(ctx: ^Context, start, end: vec3, color: Color) {
+        assert(ctx.current_cam != nil)
+
         append(&ctx.line_vertices, {pos = start, color = color_to_vec4(color)})
         append(&ctx.line_vertices, {pos = end, color = color_to_vec4(color)})
-        ctx.lines_cam = cam
         // TODO: shrink somewhere
 }
 
 flush_lines :: proc(ctx: ^Context) {
+        if len(ctx.line_vertices) == 0 {
+                return
+        }
+
+        assert(ctx.current_cam != nil)
+
         vertex_count := len(ctx.line_vertices)
         size_needed := vertex_count * size_of(Line_Vertex)
 
@@ -73,7 +81,7 @@ flush_lines :: proc(ctx: ^Context) {
         })
 
         aspect := sapp.widthf() / sapp.heightf()
-        camera_matrix := camera_to_matrix(ctx.lines_cam, aspect)
+        camera_matrix := camera_to_matrix(ctx.current_cam.?, aspect)
 
         vs_params := shaders.Line_Vs_Params{
                 view_proj = transmute([16]f32)(camera_matrix),
