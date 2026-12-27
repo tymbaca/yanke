@@ -2,7 +2,7 @@
 set -euo pipefail
 
 YANKE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CIMGUI_DIR="$YANKE_DIR/cimgui"
+CIMGUI_DIR="$YANKE_DIR/imgui"
 DCIMGUI_DIR="$CIMGUI_DIR/dcimgui"
 DCIMGUI_REV="8e6bfc80880a6a3b8c253e62616da86e079197ed" # v1.93.0
 

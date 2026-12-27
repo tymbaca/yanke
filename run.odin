@@ -7,7 +7,7 @@ import sg "sokol/sokol/gfx"
 import sglue "sokol/sokol/glue"
 import slog "sokol/sokol/log"
 
-import cimgui "cimgui"
+import imgui "imgui"
 import simgui "sokol/sokol/imgui"
 
 import "shaders"
@@ -107,8 +107,8 @@ init_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
                 ud.init(ud.ctx, ud.userdata)
                 simgui.setup({})
 
-                io := cimgui.GetIO()
-                io.ConfigFlags |= i32(cimgui.ImGuiConfigFlags_.ImGuiConfigFlags_DockingEnable)
+                io := imgui.GetIO()
+                io.ConfigFlags |= i32(imgui.ImGuiConfigFlags_.ImGuiConfigFlags_DockingEnable)
         }
 }
 
