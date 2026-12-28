@@ -96,6 +96,31 @@ init_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
                         depth = {compare = .LESS_EQUAL, write_enabled = true},
                 })
 
+                ud.ctx.texture_pipeline = sg.make_pipeline({
+                        shader = sg.make_shader(shaders.texture_shader_desc(sg.query_backend())),
+                        layout = {
+                                attrs = {
+                                        shaders.ATTR_texture_pos = {format = .FLOAT2},
+                                        shaders.ATTR_texture_uv = {format = .FLOAT2},
+                                        shaders.ATTR_texture_color = {format = .FLOAT4},
+                                },
+                        },
+                        cull_mode = .NONE,
+                        colors = {
+                                0 = {
+                                        blend = {
+                                                enabled = true,
+                                                src_factor_rgb = .SRC_ALPHA,
+                                                dst_factor_rgb = .ONE_MINUS_SRC_ALPHA,
+                                                src_factor_alpha = .ONE,
+                                                dst_factor_alpha = .ONE_MINUS_SRC_ALPHA,
+                                                op_rgb = .ADD,
+                                                op_alpha = .ADD,
+                                        },
+                                },
+                        },
+                })
+
                 ud.ctx.sampler = sg.make_sampler({})
 
                 for v, i in ud.ctx.keys_up {
@@ -103,6 +128,8 @@ init_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
                 }
 
                 ud.ctx.line_vertices = make([dynamic]Line_Vertex, ud.ctx.allocator)
+                ud.ctx.texture_vertices = make([dynamic]Texture_Vertex, ud.ctx.allocator)
+                ud.ctx.texture_draws = make([dynamic]Texture_Draw, ud.ctx.allocator)
 
                 ud.init(ud.ctx, ud.userdata)
                 simgui.setup({})

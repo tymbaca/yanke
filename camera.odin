@@ -2,6 +2,7 @@
 package yanke
 
 import "core:math/linalg"
+import sapp "sokol/sokol/app"
 
 Camera :: struct #all_or_none {
         up: vec3,
@@ -28,8 +29,11 @@ end_camera :: proc(ctx: ^Context) {
         ctx.current_cam = nil
 }
 
-Camera_2D :: struct #all_or_none {
-        rect: Rect,
+Camera_2D :: struct {
+	offset:   vec2, // Camera offset (displacement from target)
+	target:   vec2, // Camera target (rotation and zoom origin)
+	rotation: f32,  // Camera rotation in degrees
+	zoom:     f32,  // Camera zoom (scaling), should be 1.0f by default
 }
 
 begin_camera_2d :: proc(ctx: ^Context, cam: Camera_2D) {
@@ -39,4 +43,8 @@ begin_camera_2d :: proc(ctx: ^Context, cam: Camera_2D) {
 end_camera_2d :: proc(ctx: ^Context) {
         flush_textures(ctx)
         ctx.current_cam_2d = nil
+}
+
+window_size :: proc(ctx: ^Context) -> [2]f32 {
+        return {sapp.widthf(), sapp.heightf()}
 }

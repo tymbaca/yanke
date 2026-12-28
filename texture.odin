@@ -1,9 +1,13 @@
 #+vet explicit-allocators
 package yanke
 
+import "core:c"
 import "core:image"
-import "core:io"
+import "core:math"
+import "core:math/linalg"
+import sapp "sokol/sokol/app"
 import sg "sokol/sokol/gfx"
+import "shaders"
 
 Texture :: struct {
 	width:  int,
@@ -17,26 +21,155 @@ Rect :: struct {
 	size:  vec2,
 }
 
-load_texture :: proc(ctx: ^Context, img: image.Image) -> Texture {
+Texture_Vertex :: struct {
+	pos:   vec2,
+	uv:    vec2,
+	color: vec4,
+}
+
+@(private)
+Texture_Draw :: struct {
+	view:  sg.View,
+	first: int,
+	count: int,
+}
+
+load_texture :: proc(ctx: ^Context, img: ^image.Image) -> Texture {
 	return upload_texture(auto_cast img.width, auto_cast img.height, raw_data(img.pixels))
 }
 
-draw_texture :: proc(ctx: ^Context, texture: Texture, dst: Rect, src: Rect = {}, tint: Color = WHITE) {
-	src := src
-	if src == {} {
-		src = {
-			start = {},
-			size  = {f32(texture.width), f32(texture.height)},
-		}
-	}
-
-        // queue draw
+Texture_Origin :: enum {
+        Top_Left,
+        Bottom_Left,
+        Bottom_Center,
+        Center,
 }
 
-flush_textures :: proc(ctx: ^Context, ) {
-        if len(ctx.line_vertices) == 0 {
-                return
-        }
+draw_texture :: proc(ctx: ^Context, texture: Texture, start: vec2, origin: Texture_Origin = .Top_Left, size: f32 = 1, tint: Color = WHITE) {
+	w := f32(texture.width) * size
+	h := f32(texture.height) * size
 
-        assert(ctx.current_cam_2d != nil)
+	anchor: vec2
+	#partial switch origin {
+	case .Top_Left:      anchor = {0, 0}
+	case .Bottom_Left:   anchor = {0, h}
+	case .Bottom_Center: anchor = {w / 2, h}
+	case .Center:        anchor = {w / 2, h / 2}
+	}
+
+	draw_texture_ex(ctx, texture, {start = start - anchor, size = {w, h}}, {}, tint)
+}
+
+draw_texture_ex :: proc(ctx: ^Context, texture: Texture, dst: Rect, src: Rect = {}, tint: Color = WHITE) {
+	source := src
+	if source == {} {
+		source = {start = {}, size = {f32(texture.width), f32(texture.height)}}
+	}
+
+	tw := f32(texture.width)
+	th := f32(texture.height)
+	u0 := source.start.x / tw
+	v0 := source.start.y / th
+	u1 := (source.start.x + source.size.x) / tw
+	v1 := (source.start.y + source.size.y) / th
+
+	x0 := dst.start.x
+	y0 := dst.start.y
+	x1 := x0 + dst.size.x
+	y1 := y0 + dst.size.y
+
+	// like raylib, the current 2D camera transforms vertices right away (on submit)
+	cam := ctx.current_cam_2d.? or_else default_camera_2d()
+	model := camera_2d_model(cam)
+	tl := model * vec4{x0, y0, 0, 1}
+	tr := model * vec4{x1, y0, 0, 1}
+	br := model * vec4{x1, y1, 0, 1}
+	bl := model * vec4{x0, y1, 0, 1}
+
+	c := color_to_vec4(tint)
+	if len(ctx.texture_draws) == 0 || ctx.texture_draws[len(ctx.texture_draws)-1].view != texture.view {
+		append(&ctx.texture_draws, Texture_Draw{view = texture.view, first = len(ctx.texture_vertices)})
+	}
+
+	quad := [6]Texture_Vertex{
+		{{tl.x, tl.y}, {u0, v0}, c},
+		{{tr.x, tr.y}, {u1, v0}, c},
+		{{br.x, br.y}, {u1, v1}, c},
+		{{tl.x, tl.y}, {u0, v0}, c},
+		{{br.x, br.y}, {u1, v1}, c},
+		{{bl.x, bl.y}, {u0, v1}, c},
+	}
+	append(&ctx.texture_vertices, ..quad[:])
+	ctx.texture_draws[len(ctx.texture_draws)-1].count += 6
+}
+
+@(private)
+default_camera_2d :: proc() -> Camera_2D {
+	return {offset = {}, target = {}, rotation = 0, zoom = 1}
+}
+
+// same as raylib's GetCameraMatrix2D: screen = offset + zoom * R(rotation) * (pos - target)
+@(private)
+camera_2d_model :: proc(cam: Camera_2D) -> mat4 {
+	zoom := cam.zoom
+	if zoom == 0 do zoom = 1
+
+	model := linalg.matrix4_translate(vec3{-cam.offset.x, -cam.offset.y, 0})
+	model = model * linalg.matrix4_scale(vec3{zoom, zoom, 1})
+	model = model * linalg.matrix4_rotate(cam.rotation * math.RAD_PER_DEG, vec3{0, 0, 1})
+	model = model * linalg.matrix4_translate(vec3{-cam.target.x, -cam.target.y, 0})
+	return model
+}
+
+@(private)
+screen_ortho :: proc() -> mat4 {
+	w := sapp.widthf()
+	h := sapp.heightf()
+	return linalg.matrix_ortho3d(0, w, h, 0, -1, 1)
+}
+
+flush_textures :: proc(ctx: ^Context) {
+	if len(ctx.texture_vertices) == 0 do return
+
+	bytes_needed := len(ctx.texture_vertices) * size_of(Texture_Vertex)
+	// a write_transient buffer can only be filled once per frame before it is bound;
+	// for another flush in the same frame start from a fresh buffer
+	if ctx.texture_flushed {
+		sg.destroy_buffer(ctx.texture_buf)
+		ctx.texture_buf = {}
+		ctx.texture_buf_len = 0
+		ctx.texture_flushed = false
+	}
+	if bytes_needed > ctx.texture_buf_len {
+		if ctx.texture_buf_len > 0 do sg.destroy_buffer(ctx.texture_buf)
+		ctx.texture_buf = sg.make_buffer({
+			usage = {write_transient = true},
+			size  = c.size_t(bytes_needed),
+		})
+		ctx.texture_buf_len = bytes_needed
+	}
+
+	sg.write_buffer_transient({
+		dst = {buffer = ctx.texture_buf},
+		src = {data = {ptr = raw_data(ctx.texture_vertices), size = c.size_t(bytes_needed)}},
+	})
+
+	params := shaders.Texture_Vs_Params{
+		view_proj = transmute([16]f32)screen_ortho(),
+	}
+	sg.apply_pipeline(ctx.texture_pipeline)
+	sg.apply_uniforms(shaders.UB_texture_vs_params, range(&params))
+
+	for draw in ctx.texture_draws {
+		sg.apply_bindings({
+			vertex_buffers = {0 = ctx.texture_buf},
+			views          = {0 = draw.view},
+			samplers       = {0 = ctx.sampler},
+		})
+		sg.draw(draw.first, draw.count, 1)
+	}
+
+	clear(&ctx.texture_vertices)
+	clear(&ctx.texture_draws)
+	ctx.texture_flushed = true
 }

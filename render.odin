@@ -10,11 +10,18 @@ Context :: struct {
         // allocator can be used directly
 	allocator: runtime.Allocator,
 
-	model_pipeline: sg.Pipeline,
-	line_pipeline:  sg.Pipeline,
-	line_buf:       sg.Buffer,
-	line_buf_len:   int,
-	line_vertices:  [dynamic]Line_Vertex,
+	model_pipeline:   sg.Pipeline,
+	line_pipeline:    sg.Pipeline,
+	line_buf:         sg.Buffer,
+	line_buf_len:     int,
+	line_vertices:    [dynamic]Line_Vertex,
+	texture_pipeline: sg.Pipeline,
+	texture_buf:      sg.Buffer,
+	texture_buf_len:  int,
+	texture_vertices: [dynamic]Texture_Vertex,
+	texture_draws:    [dynamic]Texture_Draw,
+	line_flushed:     bool,
+	texture_flushed:  bool,
 
         current_cam:    Maybe(Camera),
         current_cam_2d: Maybe(Camera_2D),
@@ -66,6 +73,9 @@ begin_frame :: proc(r: ^Context) {
 
 end_frame :: proc(ctx: ^Context) {
         flush_lines(ctx)
+        flush_textures(ctx)
+        ctx.line_flushed = false
+        ctx.texture_flushed = false
         simgui.draw()
 
 	sg.end_pass()
