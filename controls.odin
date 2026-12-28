@@ -39,6 +39,10 @@ get_mouse_delta :: proc(ctx: ^Context) -> vec2 {
         return ctx.mouse_delta
 }
 
+get_mouse_scroll :: proc(ctx: ^Context) -> vec2 {
+        return ctx.mouse_scroll
+}
+
 Mouse_Button :: enum i32 {
     LEFT = 0,
     RIGHT = 1,

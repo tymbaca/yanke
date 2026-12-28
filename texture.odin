@@ -86,6 +86,15 @@ draw_texture_ex :: proc(ctx: ^Context, texture: Texture, dst: Rect, src: Rect = 
 	br := model * vec4{x1, y1, 0, 1}
 	bl := model * vec4{x0, y1, 0, 1}
 
+	if ctx.debug_2d {
+		dc := color_to_vec4(ctx.debug_2d_color)
+		debug2d_segment(ctx, tl, tr, dc)
+		debug2d_segment(ctx, tr, br, dc)
+		debug2d_segment(ctx, br, bl, dc)
+		debug2d_segment(ctx, bl, tl, dc)
+		debug2d_segment(ctx, tl, br, dc) // the split between the two triangles
+	}
+
 	c := color_to_vec4(tint)
 	if len(ctx.texture_draws) == 0 || ctx.texture_draws[len(ctx.texture_draws)-1].view != texture.view {
 		append(&ctx.texture_draws, Texture_Draw{view = texture.view, first = len(ctx.texture_vertices)})
@@ -173,4 +182,65 @@ flush_textures :: proc(ctx: ^Context) {
 	clear(&ctx.texture_vertices)
 	clear(&ctx.texture_draws)
 	ctx.texture_flushed = true
+}
+
+begin_debug_2d :: proc(ctx: ^Context, color: Color = WHITE) {
+	ctx.debug_2d = true
+	ctx.debug_2d_color = color
+}
+
+end_debug_2d :: proc(ctx: ^Context) {
+	ctx.debug_2d = false
+}
+
+draw_line_2d :: proc(ctx: ^Context, start, end: vec2, color: Color) {
+	cam := ctx.current_cam_2d.? or_else default_camera_2d()
+	model := camera_2d_model(cam)
+	a := model * vec4{start.x, start.y, 0, 1}
+	b := model * vec4{end.x, end.y, 0, 1}
+	debug2d_segment(ctx, a, b, color_to_vec4(color))
+}
+
+@(private)
+debug2d_segment :: proc(ctx: ^Context, a, b: vec4, color: vec4) {
+	append(&ctx.debug2d_vertices, Line_Vertex{pos = {a.x, a.y, 0}, color = color})
+	append(&ctx.debug2d_vertices, Line_Vertex{pos = {b.x, b.y, 0}, color = color})
+}
+
+@(private)
+flush_debug_2d :: proc(ctx: ^Context) {
+	if len(ctx.debug2d_vertices) == 0 do return
+	ensure_pass(ctx)
+
+	vertex_count := len(ctx.debug2d_vertices)
+	bytes_needed := vertex_count * size_of(Line_Vertex)
+	if ctx.debug2d_flushed {
+		sg.destroy_buffer(ctx.debug2d_buf)
+		ctx.debug2d_buf = {}
+		ctx.debug2d_buf_len = 0
+		ctx.debug2d_flushed = false
+	}
+	if bytes_needed > ctx.debug2d_buf_len {
+		if ctx.debug2d_buf_len > 0 do sg.destroy_buffer(ctx.debug2d_buf)
+		ctx.debug2d_buf = sg.make_buffer({
+			usage = {write_transient = true},
+			size  = c.size_t(bytes_needed),
+		})
+		ctx.debug2d_buf_len = bytes_needed
+	}
+
+	sg.write_buffer_transient({
+		dst = {buffer = ctx.debug2d_buf},
+		src = {data = {ptr = raw_data(ctx.debug2d_vertices), size = c.size_t(bytes_needed)}},
+	})
+	clear(&ctx.debug2d_vertices)
+
+	params := shaders.Line_Vs_Params{
+		view_proj = transmute([16]f32)screen_ortho(),
+	}
+	sg.apply_pipeline(ctx.line_pipeline)
+	sg.apply_bindings({vertex_buffers = {0 = ctx.debug2d_buf}})
+	sg.apply_uniforms(shaders.UB_line_vs_params, range(&params))
+	sg.draw(0, vertex_count, 1)
+	ctx.debug2d_flushed = true
 }

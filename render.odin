@@ -22,6 +22,12 @@ Context :: struct {
 	texture_draws:    [dynamic]Texture_Draw,
 	line_flushed:     bool,
 	texture_flushed:  bool,
+	debug_2d:         bool,
+	debug_2d_color:   Color,
+	debug2d_vertices: [dynamic]Line_Vertex,
+	debug2d_buf:      sg.Buffer,
+	debug2d_buf_len:  int,
+	debug2d_flushed:  bool,
 
         current_cam:    Maybe(Camera),
         current_cam_2d: Maybe(Camera_2D),
@@ -36,6 +42,7 @@ Context :: struct {
 	mouse_delta:    vec2,
 	mouse_down:     [Mouse_Button]Key_Event,
 	mouse_up:       [Mouse_Button]Key_Event,
+	mouse_scroll:   vec2,
 }
 
 Window_Desc :: struct {
@@ -93,8 +100,10 @@ end_frame :: proc(ctx: ^Context) {
 	ensure_pass(ctx)
         flush_lines(ctx)
         flush_textures(ctx)
+        flush_debug_2d(ctx)
         ctx.line_flushed = false
         ctx.texture_flushed = false
+        ctx.debug2d_flushed = false
         simgui.draw()
 
 	sg.end_pass()

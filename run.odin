@@ -128,6 +128,7 @@ init_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
                 }
 
                 ud.ctx.line_vertices = make([dynamic]Line_Vertex, ud.ctx.allocator)
+                ud.ctx.debug2d_vertices = make([dynamic]Line_Vertex, ud.ctx.allocator)
                 ud.ctx.texture_vertices = make([dynamic]Texture_Vertex, ud.ctx.allocator)
                 ud.ctx.texture_draws = make([dynamic]Texture_Draw, ud.ctx.allocator)
 
@@ -164,6 +165,7 @@ frame_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
 
                 ud.loop(ud.ctx, ud.userdata)
                 ud.ctx.mouse_delta = {}
+                ud.ctx.mouse_scroll = {}
         }
 }
 
@@ -199,6 +201,9 @@ on_event :: proc($T: typeid) -> proc "c" (ev: ^sapp.Event, ud_raw: rawptr) {
                 case .MOUSE_UP:
                         ud.ctx.mouse_up[Mouse_Button(ev.mouse_button)] = {true, current_frame}
                         ud.ctx.mouse_down[Mouse_Button(ev.mouse_button)].on = false
+                case .MOUSE_SCROLL:
+                        ud.ctx.mouse_scroll.x += ev.scroll_x
+                        ud.ctx.mouse_scroll.y += ev.scroll_y
                 }
         }
 }
