@@ -50,6 +50,7 @@ load_model :: proc(ctx: ^Context, data: ^gltf2.Data, allocator: runtime.Allocato
 
 draw_model :: proc(ctx: ^Context, model: Model, trans: Transform) {
 	if len(model.parts) == 0 do return
+	ensure_pass(ctx)
         assert(ctx.current_cam != nil)
 
 	sg.apply_pipeline(ctx.model_pipeline)

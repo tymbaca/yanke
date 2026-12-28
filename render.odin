@@ -26,8 +26,9 @@ Context :: struct {
         current_cam:    Maybe(Camera),
         current_cam_2d: Maybe(Camera_2D),
 
-	pass_action: sg.Pass_Action,
-	sampler:     sg.Sampler,
+	clear_color:  Color,
+	pass_started: bool,
+	sampler:      sg.Sampler,
 
 	keys_down:      #sparse[Keycode]Key_Event,
 	keys_up:        #sparse[Keycode]Key_Event,
@@ -66,12 +67,30 @@ color_to_vec4 :: proc(color: Color) -> (result: vec4) {
 	return result
 }
 
-begin_frame :: proc(r: ^Context) {
+begin_frame :: proc(ctx: ^Context) {
         simgui.flush()
-	sg.begin_pass({action = r.pass_action, swapchain = sglue.swapchain()})
+	ctx.pass_started = false
+	ctx.clear_color = BLACK
+}
+
+@(private)
+ensure_pass :: proc(ctx: ^Context) {
+	if ctx.pass_started do return
+	c := color_to_vec4(ctx.clear_color)
+	action := sg.Pass_Action{
+		colors = {0 = {load_action = .CLEAR, clear_value = {r = c.x, g = c.y, b = c.z, a = c.w}}},
+	}
+	sg.begin_pass({action = action, swapchain = sglue.swapchain()})
+	ctx.pass_started = true
+}
+
+clear_background :: proc(ctx: ^Context, color: Color) {
+	assert(!ctx.pass_started, "clear_screen must be called after begin_frame and before any draw")
+	ctx.clear_color = color
 }
 
 end_frame :: proc(ctx: ^Context) {
+	ensure_pass(ctx)
         flush_lines(ctx)
         flush_textures(ctx)
         ctx.line_flushed = false
@@ -80,4 +99,5 @@ end_frame :: proc(ctx: ^Context) {
 
 	sg.end_pass()
 	sg.commit()
+	ctx.pass_started = false
 }

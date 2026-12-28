@@ -130,6 +130,7 @@ screen_ortho :: proc() -> mat4 {
 
 flush_textures :: proc(ctx: ^Context) {
 	if len(ctx.texture_vertices) == 0 do return
+	ensure_pass(ctx)
 
 	bytes_needed := len(ctx.texture_vertices) * size_of(Texture_Vertex)
 	// a write_transient buffer can only be filled once per frame before it is bound;

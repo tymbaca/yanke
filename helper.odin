@@ -51,6 +51,7 @@ flush_lines :: proc(ctx: ^Context) {
 		return
 	}
 
+	ensure_pass(ctx)
 	assert(ctx.current_cam != nil)
 
 	vertex_count := len(ctx.line_vertices)
