@@ -122,6 +122,7 @@ init_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
                 })
 
                 ud.ctx.sampler = sg.make_sampler({})
+                ud.ctx.white_texture = make_white_texture()
 
                 for v, i in ud.ctx.keys_up {
                         ud.ctx.keys_up[i] = {true, 0}

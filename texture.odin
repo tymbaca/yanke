@@ -193,6 +193,71 @@ end_debug_2d :: proc(ctx: ^Context) {
 	ctx.debug_2d = false
 }
 
+draw_circle :: proc(ctx: ^Context, pos: vec2, radius: f32, color: Color) {
+	SEGMENTS :: 32
+	if radius <= 0 do return
+
+	cam := ctx.current_cam_2d.? or_else default_camera_2d()
+	model := camera_2d_model(cam)
+	c := color_to_vec4(color)
+	uv := vec2{0.5, 0.5} // center texel of the 1x1 white texture
+	view := ctx.white_texture.view
+
+	if len(ctx.texture_draws) == 0 || ctx.texture_draws[len(ctx.texture_draws)-1].view != view {
+		append(&ctx.texture_draws, Texture_Draw{view = view, first = len(ctx.texture_vertices)})
+	}
+
+	center := model * vec4{pos.x, pos.y, 0, 1}
+	for i in 0..<SEGMENTS {
+		a0 := 2 * math.PI * f32(i) / SEGMENTS
+		a1 := 2 * math.PI * f32(i + 1) / SEGMENTS
+		p0 := pos + vec2{math.cos(a0), math.sin(a0)} * radius
+		p1 := pos + vec2{math.cos(a1), math.sin(a1)} * radius
+		w0 := model * vec4{p0.x, p0.y, 0, 1}
+		w1 := model * vec4{p1.x, p1.y, 0, 1}
+
+		append(&ctx.texture_vertices,
+			Texture_Vertex{{center.x, center.y}, uv, c},
+			Texture_Vertex{{w0.x, w0.y}, uv, c},
+			Texture_Vertex{{w1.x, w1.y}, uv, c},
+		)
+		ctx.texture_draws[len(ctx.texture_draws)-1].count += 3
+	}
+}
+
+draw_rect :: proc(ctx: ^Context, start, size: vec2, color: Color) {
+	if size.x <= 0 || size.y <= 0 do return
+
+	cam := ctx.current_cam_2d.? or_else default_camera_2d()
+	model := camera_2d_model(cam)
+	c := color_to_vec4(color)
+	uv := vec2{0.5, 0.5} // center texel of the 1x1 white texture
+	view := ctx.white_texture.view
+
+	x0 := start.x
+	y0 := start.y
+	x1 := x0 + size.x
+	y1 := y0 + size.y
+	tl := model * vec4{x0, y0, 0, 1}
+	tr := model * vec4{x1, y0, 0, 1}
+	br := model * vec4{x1, y1, 0, 1}
+	bl := model * vec4{x0, y1, 0, 1}
+
+	if len(ctx.texture_draws) == 0 || ctx.texture_draws[len(ctx.texture_draws)-1].view != view {
+		append(&ctx.texture_draws, Texture_Draw{view = view, first = len(ctx.texture_vertices)})
+	}
+
+	append(&ctx.texture_vertices,
+		Texture_Vertex{{tl.x, tl.y}, uv, c},
+		Texture_Vertex{{tr.x, tr.y}, uv, c},
+		Texture_Vertex{{br.x, br.y}, uv, c},
+		Texture_Vertex{{tl.x, tl.y}, uv, c},
+		Texture_Vertex{{br.x, br.y}, uv, c},
+		Texture_Vertex{{bl.x, bl.y}, uv, c},
+	)
+	ctx.texture_draws[len(ctx.texture_draws)-1].count += 6
+}
+
 draw_line_2d :: proc(ctx: ^Context, start, end: vec2, color: Color) {
 	cam := ctx.current_cam_2d.? or_else default_camera_2d()
 	model := camera_2d_model(cam)

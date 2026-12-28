@@ -34,7 +34,8 @@ Context :: struct {
 
 	clear_color:  Color,
 	pass_started: bool,
-	sampler:      sg.Sampler,
+	sampler:       sg.Sampler,
+	white_texture: Texture,
 
 	keys_down:      #sparse[Keycode]Key_Event,
 	keys_up:        #sparse[Keycode]Key_Event,
