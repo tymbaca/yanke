@@ -53,16 +53,20 @@ load_texture :: proc(ctx: ^Context, img: ^image.Image) -> Texture {
 }
 
 Texture_Origin :: enum {
+        Top_Center,
         Top_Left,
         Bottom_Left,
         Bottom_Center,
         Center,
+        Center_Left,
 }
 
 @(private)
 origin_anchor :: proc(origin: Texture_Origin, size: vec2) -> (anchor: vec2) {
         #partial switch origin {
         case .Top_Left:      anchor = {0, 0}
+        case .Top_Center:    anchor = {size.x / 2, 0}
+        case .Center_Left:   anchor = {0, size.y / 2}
         case .Bottom_Left:   anchor = {0, size.y}
         case .Bottom_Center: anchor = {size.x / 2, size.y}
         case .Center:        anchor = {size.x / 2, size.y / 2}
@@ -70,16 +74,24 @@ origin_anchor :: proc(origin: Texture_Origin, size: vec2) -> (anchor: vec2) {
         return
 }
 
-draw_texture :: proc(ctx: ^Context, texture: Texture, start: vec2, origin: Texture_Origin = .Top_Left, size: f32 = 1, tint: Color = WHITE, sort_z: f32 = 0) {
+@(private)
+rotate_around :: proc(p, pivot: vec2, cos_r, sin_r: f32) -> vec2 {
+	d := p - pivot
+	return pivot + vec2{cos_r * d.x - sin_r * d.y, sin_r * d.x + cos_r * d.y}
+}
+
+// rotation is in degrees, positive = clockwise on screen (same sense as Camera_2D.rotation)
+draw_texture :: proc(ctx: ^Context, texture: Texture, start: vec2, origin: Texture_Origin = .Top_Left, size: f32 = 1, tint: Color = WHITE, sort_z: f32 = 0, rotation: f32 = 0) {
         w := f32(texture.width) * size
         h := f32(texture.height) * size
 
         anchor := origin_anchor(origin, {w, h})
 
-        draw_texture_ex(ctx, texture, {start = start - anchor, size = {w, h}}, {}, tint, sort_z)
+        // rotate around the anchor point, which stays at `start`
+        draw_texture_ex(ctx, texture, {start = start - anchor, size = {w, h}}, {}, tint, sort_z, rotation, anchor)
 }
 
-draw_texture_ex :: proc(ctx: ^Context, texture: Texture, dst: Rect, src: Rect = {}, tint: Color = WHITE, sort_z: f32 = 0) {
+draw_texture_ex :: proc(ctx: ^Context, texture: Texture, dst: Rect, src: Rect = {}, tint: Color = WHITE, sort_z: f32 = 0, rotation: f32 = 0, origin: vec2 = {}) {
 	source := src
 	if source == {} {
 		source = {start = {}, size = {f32(texture.width), f32(texture.height)}}
@@ -92,18 +104,24 @@ draw_texture_ex :: proc(ctx: ^Context, texture: Texture, dst: Rect, src: Rect = 
 	u1 := (source.start.x + source.size.x) / tw
 	v1 := (source.start.y + source.size.y) / th
 
-	x0 := dst.start.x
-	y0 := dst.start.y
-	x1 := x0 + dst.size.x
-	y1 := y0 + dst.size.y
+	w := dst.size.x
+	h := dst.size.y
+	cos_r := math.cos(rotation * math.RAD_PER_DEG)
+	sin_r := math.sin(rotation * math.RAD_PER_DEG)
+
+	// corners rotated around the pivot (origin, in dst-local pixels, like raylib's DrawTexturePro)
+	p0 := dst.start + rotate_around({0, 0}, origin, cos_r, sin_r)
+	p1 := dst.start + rotate_around({w, 0}, origin, cos_r, sin_r)
+	p2 := dst.start + rotate_around({w, h}, origin, cos_r, sin_r)
+	p3 := dst.start + rotate_around({0, h}, origin, cos_r, sin_r)
 
 	// like raylib, the current 2D camera transforms vertices right away (on submit)
 	cam := ctx.current_cam_2d.? or_else default_camera_2d()
 	model := camera_2d_model(cam)
-	tl := model * vec4{x0, y0, 0, 1}
-	tr := model * vec4{x1, y0, 0, 1}
-	br := model * vec4{x1, y1, 0, 1}
-	bl := model * vec4{x0, y1, 0, 1}
+	tl := model * vec4{p0.x, p0.y, 0, 1}
+	tr := model * vec4{p1.x, p1.y, 0, 1}
+	br := model * vec4{p2.x, p2.y, 0, 1}
+	bl := model * vec4{p3.x, p3.y, 0, 1}
 
 	if ctx.debug_2d {
 		dc := color_to_vec4(ctx.debug_2d_color)
