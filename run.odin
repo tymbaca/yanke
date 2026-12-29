@@ -131,7 +131,8 @@ init_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
                 ud.ctx.line_vertices = make([dynamic]Line_Vertex, ud.ctx.allocator)
                 ud.ctx.debug2d_vertices = make([dynamic]Line_Vertex, ud.ctx.allocator)
                 ud.ctx.texture_vertices = make([dynamic]Texture_Vertex, ud.ctx.allocator)
-                ud.ctx.texture_draws = make([dynamic]Texture_Draw, ud.ctx.allocator)
+                ud.ctx.texture_sorted_vertices = make([dynamic]Texture_Vertex, ud.ctx.allocator)
+                ud.ctx.texture_commands = make([dynamic]Texture_Command, ud.ctx.allocator)
 
                 ud.init(ud.ctx, ud.userdata)
                 simgui.setup({})

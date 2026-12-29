@@ -7,9 +7,8 @@ import sglue "sokol/sokol/glue"
 import simgui "sokol/sokol/imgui"
 
 Context :: struct {
-        // allocator can be used directly
-	allocator: runtime.Allocator,
-
+	// allocator can be used directly
+	allocator:        runtime.Allocator,
 	model_pipeline:   sg.Pipeline,
 	line_pipeline:    sg.Pipeline,
 	line_buf:         sg.Buffer,
@@ -18,8 +17,9 @@ Context :: struct {
 	texture_pipeline: sg.Pipeline,
 	texture_buf:      sg.Buffer,
 	texture_buf_len:  int,
-	texture_vertices: [dynamic]Texture_Vertex,
-	texture_draws:    [dynamic]Texture_Draw,
+	texture_vertices:        [dynamic]Texture_Vertex,
+	texture_sorted_vertices: [dynamic]Texture_Vertex,
+	texture_commands:        [dynamic]Texture_Command,
 	line_flushed:     bool,
 	texture_flushed:  bool,
 	debug_2d:         bool,
@@ -28,22 +28,19 @@ Context :: struct {
 	debug2d_buf:      sg.Buffer,
 	debug2d_buf_len:  int,
 	debug2d_flushed:  bool,
-
-        current_cam:    Maybe(Camera),
-        current_cam_2d: Maybe(Camera_2D),
-
-	clear_color:  Color,
-	pass_started: bool,
-	sampler:       sg.Sampler,
-	white_texture: Texture,
-
-	keys_down:      #sparse[Keycode]Key_Event,
-	keys_up:        #sparse[Keycode]Key_Event,
-	mouse_absolute: vec2,
-	mouse_delta:    vec2,
-	mouse_down:     [Mouse_Button]Key_Event,
-	mouse_up:       [Mouse_Button]Key_Event,
-	mouse_scroll:   vec2,
+	current_cam:      Maybe(Camera),
+	current_cam_2d:   Maybe(Camera_2D),
+	clear_color:      Color,
+	pass_started:     bool,
+	sampler:          sg.Sampler,
+	white_texture:    Texture,
+	keys_down:        #sparse[Keycode]Key_Event,
+	keys_up:          #sparse[Keycode]Key_Event,
+	mouse_absolute:   vec2,
+	mouse_delta:      vec2,
+	mouse_down:       [Mouse_Button]Key_Event,
+	mouse_up:         [Mouse_Button]Key_Event,
+	mouse_scroll:     vec2,
 }
 
 Window_Desc :: struct {
@@ -66,6 +63,9 @@ Color :: [4]u8
 
 WHITE :: Color{255, 255, 255, 255}
 BLACK :: Color{0, 0, 0, 255}
+RED :: Color{255, 0, 0, 255}
+GREEN :: Color{0, 255, 0, 255}
+BLUE :: Color{0, 0, 255, 255}
 
 color_to_vec4 :: proc(color: Color) -> (result: vec4) {
 	for val, i in color {
@@ -76,7 +76,7 @@ color_to_vec4 :: proc(color: Color) -> (result: vec4) {
 }
 
 begin_frame :: proc(ctx: ^Context) {
-        simgui.flush()
+	simgui.flush()
 	ctx.pass_started = false
 	ctx.clear_color = BLACK
 }
@@ -85,7 +85,7 @@ begin_frame :: proc(ctx: ^Context) {
 ensure_pass :: proc(ctx: ^Context) {
 	if ctx.pass_started do return
 	c := color_to_vec4(ctx.clear_color)
-	action := sg.Pass_Action{
+	action := sg.Pass_Action {
 		colors = {0 = {load_action = .CLEAR, clear_value = {r = c.x, g = c.y, b = c.z, a = c.w}}},
 	}
 	sg.begin_pass({action = action, swapchain = sglue.swapchain()})
@@ -99,13 +99,13 @@ clear_background :: proc(ctx: ^Context, color: Color) {
 
 end_frame :: proc(ctx: ^Context) {
 	ensure_pass(ctx)
-        flush_lines(ctx)
-        flush_textures(ctx)
-        flush_debug_2d(ctx)
-        ctx.line_flushed = false
-        ctx.texture_flushed = false
-        ctx.debug2d_flushed = false
-        simgui.draw()
+	flush_lines(ctx)
+	flush_textures(ctx)
+	flush_debug_2d(ctx)
+	ctx.line_flushed = false
+	ctx.texture_flushed = false
+	ctx.debug2d_flushed = false
+	simgui.draw()
 
 	sg.end_pass()
 	sg.commit()

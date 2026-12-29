@@ -69,24 +69,23 @@ flush_lines :: proc(ctx: ^Context) {
 			sg.destroy_buffer(ctx.line_buf)
 		}
 
-		ctx.line_buf = sg.make_buffer({
-			usage = {write_transient = true},
-			size = auto_cast size_needed,
-		})
+		ctx.line_buf = sg.make_buffer(
+			{usage = {write_transient = true}, size = auto_cast size_needed},
+		)
 		ctx.line_buf_len = size_needed
 	}
 
-	sg.write_buffer_transient({
-		dst = {buffer = ctx.line_buf},
-		src = {data = {ptr = raw_data(ctx.line_vertices), size = auto_cast size_needed}},
-		size = auto_cast size_needed,
-	})
+	sg.write_buffer_transient(
+		{
+			dst = {buffer = ctx.line_buf},
+			src = {data = {ptr = raw_data(ctx.line_vertices), size = auto_cast size_needed}},
+			size = auto_cast size_needed,
+		},
+	)
 	clear(&ctx.line_vertices)
 
 	sg.apply_pipeline(ctx.line_pipeline)
-	sg.apply_bindings({
-		vertex_buffers = {0 = ctx.line_buf},
-	})
+	sg.apply_bindings({vertex_buffers = {0 = ctx.line_buf}})
 
 	aspect := sapp.widthf() / sapp.heightf()
 	camera_matrix := camera_to_matrix(ctx.current_cam.?, aspect)

@@ -7,8 +7,8 @@ import "core:log"
 import "core:math/linalg"
 import "gltf2"
 import "shaders"
-import sg "sokol/sokol/gfx"
 import sapp "sokol/sokol/app"
+import sg "sokol/sokol/gfx"
 import stbi "vendor:stb/image"
 
 Vertex :: struct {
@@ -28,7 +28,13 @@ Model :: struct {
 	parts: []Model_Part,
 }
 
-load_model :: proc(ctx: ^Context, data: ^gltf2.Data, allocator: runtime.Allocator) -> (model: Model) {
+load_model :: proc(
+	ctx: ^Context,
+	data: ^gltf2.Data,
+	allocator: runtime.Allocator,
+) -> (
+	model: Model,
+) {
 	instances := gltf_collect_mesh_instances(data, allocator)
 	defer delete(instances)
 
@@ -51,20 +57,25 @@ load_model :: proc(ctx: ^Context, data: ^gltf2.Data, allocator: runtime.Allocato
 draw_model :: proc(ctx: ^Context, model: Model, trans: Transform) {
 	if len(model.parts) == 0 do return
 	ensure_pass(ctx)
-        assert(ctx.current_cam != nil)
+	assert(ctx.current_cam != nil)
 
 	sg.apply_pipeline(ctx.model_pipeline)
-	vs_params := shaders.Vs_Params{
-		view_proj = transmute([16]f32)camera_to_matrix(ctx.current_cam.?, sapp.widthf() / sapp.heightf()),
+	vs_params := shaders.Vs_Params {
+		view_proj = transmute([16]f32)camera_to_matrix(
+			ctx.current_cam.?,
+			sapp.widthf() / sapp.heightf(),
+		),
 		model     = transmute([16]f32)transform_to_matrix(trans),
 	}
 	for part in model.parts {
-		sg.apply_bindings({
-			vertex_buffers = {0 = part.vertex_buffer},
-			index_buffer   = part.index_buffer,
-			views          = {0 = part.texture.view},
-			samplers       = {0 = ctx.sampler},
-		})
+		sg.apply_bindings(
+			{
+				vertex_buffers = {0 = part.vertex_buffer},
+				index_buffer = part.index_buffer,
+				views = {0 = part.texture.view},
+				samplers = {0 = ctx.sampler},
+			},
+		)
 		sg.apply_uniforms(shaders.UB_vs_params, range(&vs_params))
 		sg.draw(0, part.index_count, 1)
 	}
@@ -82,7 +93,12 @@ Mesh_Instance :: struct {
 }
 
 @(private)
-gltf_collect_mesh_instances :: proc(data: ^gltf2.Data, allocator: runtime.Allocator) -> (out: [dynamic]Mesh_Instance) {
+gltf_collect_mesh_instances :: proc(
+	data: ^gltf2.Data,
+	allocator: runtime.Allocator,
+) -> (
+	out: [dynamic]Mesh_Instance,
+) {
 	out = make([dynamic]Mesh_Instance, allocator)
 
 	if len(data.scenes) > 0 {
@@ -102,7 +118,12 @@ gltf_collect_mesh_instances :: proc(data: ^gltf2.Data, allocator: runtime.Alloca
 }
 
 @(private)
-gltf_visit_node :: proc(data: ^gltf2.Data, node_i: u32, parent: mat4, out: ^[dynamic]Mesh_Instance) {
+gltf_visit_node :: proc(
+	data: ^gltf2.Data,
+	node_i: u32,
+	parent: mat4,
+	out: ^[dynamic]Mesh_Instance,
+) {
 	node := &data.nodes[node_i]
 	world := parent * gltf_node_local_matrix(node)
 
@@ -128,7 +149,14 @@ gltf_node_local_matrix :: proc(node: ^gltf2.Node) -> mat4 {
 }
 
 @(private)
-gltf_accessor_raw :: proc(data: ^gltf2.Data, index: u32) -> (base: uintptr, count: int, stride: int) {
+gltf_accessor_raw :: proc(
+	data: ^gltf2.Data,
+	index: u32,
+) -> (
+	base: uintptr,
+	count: int,
+	stride: int,
+) {
 	acc := data.accessors[index]
 	bv := data.buffer_views[acc.buffer_view.?]
 	bin := data.buffers[bv.buffer].uri.([]byte)
@@ -142,17 +170,25 @@ gltf_accessor_raw :: proc(data: ^gltf2.Data, index: u32) -> (base: uintptr, coun
 gltf_accessor_size :: proc(acc: gltf2.Accessor) -> int {
 	comps := 1
 	#partial switch acc.type {
-	case .Vector2: comps = 2
-	case .Vector3: comps = 3
-	case .Vector4: comps = 4
-	case .Matrix2: comps = 4
-	case .Matrix3: comps = 9
-	case .Matrix4: comps = 16
+	case .Vector2:
+		comps = 2
+	case .Vector3:
+		comps = 3
+	case .Vector4:
+		comps = 4
+	case .Matrix2:
+		comps = 4
+	case .Matrix3:
+		comps = 9
+	case .Matrix4:
+		comps = 16
 	}
 	csize := 4
 	#partial switch acc.component_type {
-	case .Byte, .Unsigned_Byte: csize = 1
-	case .Short, .Unsigned_Short: csize = 2
+	case .Byte, .Unsigned_Byte:
+		csize = 1
+	case .Short, .Unsigned_Short:
+		csize = 2
 	}
 	return comps * csize
 }
@@ -161,12 +197,15 @@ gltf_accessor_size :: proc(acc: gltf2.Accessor) -> int {
 read_indices :: proc(data: ^gltf2.Data, index: u32, out: []u32) {
 	base, _, stride := gltf_accessor_raw(data, index)
 	component := data.accessors[index].component_type
-	for i in 0..<len(out) {
+	for i in 0 ..< len(out) {
 		p := base + uintptr(i * stride)
 		#partial switch component {
-		case .Unsigned_Int:   out[i] = (^u32)(p)^
-		case .Unsigned_Short: out[i] = u32((^u16)(p)^)
-		case .Unsigned_Byte:  out[i] = u32((^u8)(p)^)
+		case .Unsigned_Int:
+			out[i] = (^u32)(p)^
+		case .Unsigned_Short:
+			out[i] = u32((^u16)(p)^)
+		case .Unsigned_Byte:
+			out[i] = u32((^u8)(p)^)
 		}
 	}
 }
@@ -178,7 +217,10 @@ gltf_load_primitive :: proc(
 	world: mat4,
 	textures: []Texture,
 	allocator: runtime.Allocator,
-) -> (part: Model_Part, ok: bool) {
+) -> (
+	part: Model_Part,
+	ok: bool,
+) {
 	pos_i, has_pos := prim.attributes["POSITION"]
 	if !has_pos do return
 	nrm_i, has_nrm := prim.attributes["NORMAL"]
@@ -192,7 +234,7 @@ gltf_load_primitive :: proc(
 
 	verts := make([]Vertex, vertex_count, allocator)
 	defer delete(verts, allocator)
-	for i in 0..<vertex_count {
+	for i in 0 ..< vertex_count {
 		p := (^vec3)(pos_base + uintptr(i * pos_stride))^
 		n := vec3{0, 1, 0}
 		if has_nrm do n = (^vec3)(nrm_base + uintptr(i * nrm_stride))^
@@ -215,25 +257,31 @@ gltf_load_primitive :: proc(
 	if has_idx {
 		read_indices(data, idx_i, indices)
 	} else {
-		for i in 0..<vertex_count do indices[i] = u32(i)
+		for i in 0 ..< vertex_count do indices[i] = u32(i)
 	}
 
-	part.vertex_buffer = sg.make_buffer({
-		data = {ptr = raw_data(verts), size = c.size_t(len(verts) * size_of(Vertex))},
-	})
-	part.index_buffer = sg.make_buffer({
-		usage = {index_buffer = true},
-		data  = {ptr = raw_data(indices), size = c.size_t(len(indices) * size_of(u32))},
-	})
+	part.vertex_buffer = sg.make_buffer(
+		{data = {ptr = raw_data(verts), size = c.size_t(len(verts) * size_of(Vertex))}},
+	)
+	part.index_buffer = sg.make_buffer(
+		{
+			usage = {index_buffer = true},
+			data = {ptr = raw_data(indices), size = c.size_t(len(indices) * size_of(u32))},
+		},
+	)
 	part.index_count = index_count
 
-        part.texture = gltf_primitive_texture(data, prim, textures)
+	part.texture = gltf_primitive_texture(data, prim, textures)
 	ok = index_count > 0
 	return
 }
 
 @(private)
-gltf_primitive_texture :: proc(data: ^gltf2.Data, prim: gltf2.Mesh_Primitive, cache: []Texture) -> Texture {
+gltf_primitive_texture :: proc(
+	data: ^gltf2.Data,
+	prim: gltf2.Mesh_Primitive,
+	cache: []Texture,
+) -> Texture {
 	if mat_i, has_mat := prim.material.?; has_mat {
 		if cache[mat_i] != {} do return cache[mat_i]
 		if texture, ok := gltf_material_texture(data, mat_i); ok {
@@ -251,7 +299,7 @@ gltf_material_texture :: proc(data: ^gltf2.Data, mat_i: u32) -> (texture: Textur
 	src := data.textures[ti.index].source.? or_return
 	bv := data.buffer_views[data.images[src].buffer_view.? or_return]
 	bin := data.buffers[bv.buffer].uri.([]byte)
-	encoded := bin[bv.byte_offset : bv.byte_offset + bv.byte_length]
+	encoded := bin[bv.byte_offset:bv.byte_offset + bv.byte_length]
 
 	w, h: c.int
 	pixels := stbi.load_from_memory(raw_data(encoded), c.int(len(encoded)), &w, &h, nil, 4)
@@ -272,17 +320,10 @@ make_white_texture :: proc() -> Texture {
 
 @(private)
 upload_texture :: proc(w, h: c.int, pixels: rawptr) -> Texture {
-	image := sg.make_image({
-		width  = w,
-		height = h,
-		data   = {ptr = pixels, size = c.size_t(w) * c.size_t(h) * 4},
-	})
-        view := sg.make_view({texture = {image = image}})
+	image := sg.make_image(
+		{width = w, height = h, data = {ptr = pixels, size = c.size_t(w) * c.size_t(h) * 4}},
+	)
+	view := sg.make_view({texture = {image = image}})
 
-        return {
-                width = auto_cast w,
-                height = auto_cast h,
-                view = view,
-                image = image,
-        }
+	return {width = auto_cast w, height = auto_cast h, view = view, image = image}
 }
