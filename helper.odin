@@ -38,21 +38,32 @@ Line_Vertex :: struct {
 	color: vec4,
 }
 
+@(private)
+Line_Batch :: struct {
+	view_proj: mat4,
+	first:     int,
+	count:     int,
+}
+
 draw_line :: proc(ctx: ^Context, start, end: vec3, color: Color) {
 	assert(ctx.current_cam != nil)
 
+	first := len(ctx.line_vertices)
 	append(&ctx.line_vertices, {pos = start, color = color_to_vec4(color)})
 	append(&ctx.line_vertices, {pos = end, color = color_to_vec4(color)})
-	// TODO: shrink somewhere
+	view_proj := camera_to_matrix(ctx.current_cam.?, sapp.widthf() / sapp.heightf())
+	if len(ctx.line_batches) == 0 || ctx.line_batches[len(ctx.line_batches)-1].view_proj != view_proj {
+		append(&ctx.line_batches, Line_Batch{view_proj = view_proj, first = first, count = 2})
+	} else {
+		ctx.line_batches[len(ctx.line_batches)-1].count += 2
+	}
 }
 
+@(private)
 flush_lines :: proc(ctx: ^Context) {
 	if len(ctx.line_vertices) == 0 {
 		return
 	}
-
-	ensure_pass(ctx)
-	assert(ctx.current_cam != nil)
 
 	vertex_count := len(ctx.line_vertices)
 	size_needed := vertex_count * size_of(Line_Vertex)
@@ -86,15 +97,13 @@ flush_lines :: proc(ctx: ^Context) {
 
 	sg.apply_pipeline(ctx.line_pipeline)
 	sg.apply_bindings({vertex_buffers = {0 = ctx.line_buf}})
-
-	aspect := sapp.widthf() / sapp.heightf()
-	camera_matrix := camera_to_matrix(ctx.current_cam.?, aspect)
-
-	vs_params := shaders.Line_Vs_Params {
-		view_proj = transmute([16]f32)(camera_matrix),
+	for batch in ctx.line_batches {
+		vs_params := shaders.Line_Vs_Params {
+			view_proj = transmute([16]f32)batch.view_proj,
+		}
+		sg.apply_uniforms(shaders.UB_line_vs_params, range(&vs_params))
+		sg.draw(batch.first, batch.count, 1)
 	}
-	sg.apply_uniforms(shaders.UB_line_vs_params, range(&vs_params))
-
-	sg.draw(0, vertex_count, 1)
+	clear(&ctx.line_batches)
 	ctx.line_flushed = true
 }

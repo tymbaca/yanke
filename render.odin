@@ -14,12 +14,15 @@ Context :: struct {
 	line_buf:         sg.Buffer,
 	line_buf_len:     int,
 	line_vertices:    [dynamic]Line_Vertex,
+	line_batches:     [dynamic]Line_Batch,
+	model_commands:   [dynamic]Model_Command,
 	texture_pipeline: sg.Pipeline,
 	texture_buf:      sg.Buffer,
 	texture_buf_len:  int,
 	texture_vertices:        [dynamic]Texture_Vertex,
 	texture_sorted_vertices: [dynamic]Texture_Vertex,
 	texture_commands:        [dynamic]Texture_Command,
+	texture_layer:           int,
 	line_flushed:     bool,
 	texture_flushed:  bool,
 	debug_2d:         bool,
@@ -75,11 +78,9 @@ color_to_vec4 :: proc(color: Color) -> (result: vec4) {
 	return result
 }
 
-begin_frame :: proc(ctx: ^Context) {
-	simgui.flush()
-	ctx.pass_started = false
-	ctx.clear_color = BLACK
-}
+// Compatibility markers: presentation happens automatically after the user loop.
+begin_frame :: proc(ctx: ^Context) {}
+end_frame :: proc(ctx: ^Context) {}
 
 @(private)
 ensure_pass :: proc(ctx: ^Context) {
@@ -93,21 +94,25 @@ ensure_pass :: proc(ctx: ^Context) {
 }
 
 clear_background :: proc(ctx: ^Context, color: Color) {
-	assert(!ctx.pass_started, "clear_screen must be called after begin_frame and before any draw")
 	ctx.clear_color = color
 }
 
-end_frame :: proc(ctx: ^Context) {
+@(private)
+present_frame :: proc(ctx: ^Context) {
+	assert(!ctx.pass_started)
+
+	simgui.flush()
 	ensure_pass(ctx)
+	flush_models(ctx)
 	flush_lines(ctx)
 	flush_textures(ctx)
 	flush_debug_2d(ctx)
-	ctx.line_flushed = false
-	ctx.texture_flushed = false
-	ctx.debug2d_flushed = false
 	simgui.draw()
 
 	sg.end_pass()
 	sg.commit()
 	ctx.pass_started = false
+	ctx.line_flushed = false
+	ctx.texture_flushed = false
+	ctx.debug2d_flushed = false
 }

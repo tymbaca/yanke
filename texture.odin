@@ -31,6 +31,7 @@ Texture_Vertex :: struct {
 @(private)
 Texture_Command :: struct {
 	view:   sg.View,
+	layer:  int,
 	sort_z: f32,
 	seq:    int,
 	first:  int,
@@ -41,6 +42,7 @@ Texture_Command :: struct {
 push_texture_command :: proc(ctx: ^Context, view: sg.View, sort_z: f32, first: int) {
 	append(&ctx.texture_commands, Texture_Command{
 		view   = view,
+		layer  = ctx.texture_layer,
 		sort_z = sort_z,
 		seq    = len(ctx.texture_commands),
 		first  = first,
@@ -172,11 +174,12 @@ screen_ortho :: proc() -> mat4 {
 	return linalg.matrix_ortho3d(0, w, h, 0, -1, 1)
 }
 
+@(private)
 flush_textures :: proc(ctx: ^Context) {
 	if len(ctx.texture_commands) == 0 do return
-	ensure_pass(ctx)
 
 	slice.sort_by(ctx.texture_commands[:], proc(a, b: Texture_Command) -> bool {
+		if a.layer != b.layer do return a.layer < b.layer
 		if a.sort_z != b.sort_z do return a.sort_z < b.sort_z
 		return a.seq < b.seq
 	})
@@ -326,7 +329,6 @@ debug2d_segment :: proc(ctx: ^Context, a, b: vec4, color: vec4) {
 @(private)
 flush_debug_2d :: proc(ctx: ^Context) {
 	if len(ctx.debug2d_vertices) == 0 do return
-	ensure_pass(ctx)
 
 	vertex_count := len(ctx.debug2d_vertices)
 	bytes_needed := vertex_count * size_of(Line_Vertex)

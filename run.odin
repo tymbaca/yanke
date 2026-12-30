@@ -129,6 +129,8 @@ init_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
                 }
 
                 ud.ctx.line_vertices = make([dynamic]Line_Vertex, ud.ctx.allocator)
+                ud.ctx.line_batches = make([dynamic]Line_Batch, ud.ctx.allocator)
+                ud.ctx.model_commands = make([dynamic]Model_Command, ud.ctx.allocator)
                 ud.ctx.debug2d_vertices = make([dynamic]Line_Vertex, ud.ctx.allocator)
                 ud.ctx.texture_vertices = make([dynamic]Texture_Vertex, ud.ctx.allocator)
                 ud.ctx.texture_sorted_vertices = make([dynamic]Texture_Vertex, ud.ctx.allocator)
@@ -149,6 +151,13 @@ cleanup_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
                 context = ud.runtime_ctx
 
                 simgui.shutdown()
+                delete(ud.ctx.line_vertices)
+                delete(ud.ctx.line_batches)
+                delete(ud.ctx.model_commands)
+                delete(ud.ctx.debug2d_vertices)
+                delete(ud.ctx.texture_vertices)
+                delete(ud.ctx.texture_sorted_vertices)
+                delete(ud.ctx.texture_commands)
         }
 }
 
@@ -158,6 +167,14 @@ frame_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
                 ud := (^User_Data(T))(ud_raw)
                 context = ud.runtime_ctx
 
+                ud.ctx.pass_started = false
+                ud.ctx.clear_color = BLACK
+                ud.ctx.texture_layer = 0
+                ud.ctx.current_cam = nil
+                ud.ctx.current_cam_2d = nil
+                ud.ctx.debug_2d = false
+                ud.ctx.debug_2d_color = WHITE
+
                 simgui.new_frame({
                         width = sapp.width(),
                         height = sapp.height(),
@@ -166,6 +183,7 @@ frame_cb :: proc($T: typeid) -> proc "c" (_: rawptr) {
                 })
 
                 ud.loop(ud.ctx, ud.userdata)
+                present_frame(ud.ctx)
                 ud.ctx.mouse_delta = {}
                 ud.ctx.mouse_scroll = {}
         }

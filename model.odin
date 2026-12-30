@@ -28,6 +28,13 @@ Model :: struct {
 	parts: []Model_Part,
 }
 
+@(private)
+Model_Command :: struct {
+	model:     Model,
+	view_proj: mat4,
+	model_mat: mat4,
+}
+
 load_model :: proc(
 	ctx: ^Context,
 	data: ^gltf2.Data,
@@ -56,29 +63,39 @@ load_model :: proc(
 
 draw_model :: proc(ctx: ^Context, model: Model, trans: Transform) {
 	if len(model.parts) == 0 do return
-	ensure_pass(ctx)
 	assert(ctx.current_cam != nil)
 
+	append(&ctx.model_commands, Model_Command{
+		model     = model,
+		view_proj = camera_to_matrix(ctx.current_cam.?, sapp.widthf() / sapp.heightf()),
+		model_mat = transform_to_matrix(trans),
+	})
+}
+
+@(private)
+flush_models :: proc(ctx: ^Context) {
+	if len(ctx.model_commands) == 0 do return
+
 	sg.apply_pipeline(ctx.model_pipeline)
-	vs_params := shaders.Vs_Params {
-		view_proj = transmute([16]f32)camera_to_matrix(
-			ctx.current_cam.?,
-			sapp.widthf() / sapp.heightf(),
-		),
-		model     = transmute([16]f32)transform_to_matrix(trans),
+	for cmd in ctx.model_commands {
+		vs_params := shaders.Vs_Params {
+			view_proj = transmute([16]f32)cmd.view_proj,
+			model     = transmute([16]f32)cmd.model_mat,
+		}
+		for part in cmd.model.parts {
+			sg.apply_bindings(
+				{
+					vertex_buffers = {0 = part.vertex_buffer},
+					index_buffer = part.index_buffer,
+					views = {0 = part.texture.view},
+					samplers = {0 = ctx.sampler},
+				},
+			)
+			sg.apply_uniforms(shaders.UB_vs_params, range(&vs_params))
+			sg.draw(0, part.index_count, 1)
+		}
 	}
-	for part in model.parts {
-		sg.apply_bindings(
-			{
-				vertex_buffers = {0 = part.vertex_buffer},
-				index_buffer = part.index_buffer,
-				views = {0 = part.texture.view},
-				samplers = {0 = ctx.sampler},
-			},
-		)
-		sg.apply_uniforms(shaders.UB_vs_params, range(&vs_params))
-		sg.draw(0, part.index_count, 1)
-	}
+	clear(&ctx.model_commands)
 }
 
 @(private)
