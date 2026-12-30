@@ -1,6 +1,8 @@
 #+vet explicit-allocators
 package yanke
 
+import "core:math/linalg"
+import "core:math"
 import "base:runtime"
 import sg "sokol/sokol/gfx"
 import sglue "sokol/sokol/glue"
@@ -76,6 +78,11 @@ color_to_vec4 :: proc(color: Color) -> (result: vec4) {
 	}
 
 	return result
+}
+
+vec4_to_color :: proc(v: vec4) -> Color {
+        v := linalg.clamp(v, {0, 0, 0, 0}, {1, 1, 1, 1})
+        return {u8(v.r * 255), u8(v.g * 255), u8(v.b * 255), u8(v.a * 255)}
 }
 
 // Compatibility markers: presentation happens automatically after the user loop.
