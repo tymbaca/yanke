@@ -63,7 +63,6 @@ Texture_Origin :: enum {
         Center_Left,
 }
 
-@(private)
 origin_anchor :: proc(origin: Texture_Origin, size: vec2) -> (anchor: vec2) {
         #partial switch origin {
         case .Top_Left:      anchor = {0, 0}
@@ -82,8 +81,23 @@ rotate_around :: proc(p, pivot: vec2, cos_r, sin_r: f32) -> vec2 {
 	return pivot + vec2{cos_r * d.x - sin_r * d.y, sin_r * d.x + cos_r * d.y}
 }
 
+draw_texture :: proc {
+	draw_texture_basic,
+	draw_texture_origin_vec,
+	draw_texture_ex,
+}
+
 // rotation is in degrees, positive = clockwise on screen (same sense as Camera_2D.rotation)
-draw_texture :: proc(ctx: ^Context, texture: Texture, start: vec2, origin: Texture_Origin = .Top_Left, size: f32 = 1, tint: Color = WHITE, sort_z: f32 = 0, rotation: f32 = 0) {
+draw_texture_origin_vec :: proc(ctx: ^Context, texture: Texture, start: vec2, origin: vec2, size: f32 = 1, tint: Color = WHITE, sort_z: f32 = 0, rotation: f32 = 0) {
+        w := f32(texture.width) * size
+        h := f32(texture.height) * size
+
+	anchor := origin * size
+        draw_texture_ex(ctx, texture, {start = start - anchor, size = {w, h}}, {}, tint, sort_z, rotation, anchor)
+}
+
+// rotation is in degrees, positive = clockwise on screen (same sense as Camera_2D.rotation)
+draw_texture_basic :: proc(ctx: ^Context, texture: Texture, start: vec2, origin: Texture_Origin = .Top_Left, size: f32 = 1, tint: Color = WHITE, sort_z: f32 = 0, rotation: f32 = 0) {
         w := f32(texture.width) * size
         h := f32(texture.height) * size
 
