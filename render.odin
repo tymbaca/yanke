@@ -100,6 +100,10 @@ ensure_pass :: proc(ctx: ^Context) {
 	ctx.pass_started = true
 }
 
+set_layer :: proc(ctx: ^Context, layer: int) {
+	ctx.texture_layer = layer
+}
+
 clear_background :: proc(ctx: ^Context, color: Color) {
 	ctx.clear_color = color
 }

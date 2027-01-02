@@ -37,13 +37,9 @@ Camera_2D :: struct {
 
 begin_camera_2d :: proc(ctx: ^Context, cam: Camera_2D) {
         ctx.current_cam_2d = cam
-        ctx.texture_layer += 1
 }
 
 end_camera_2d :: proc(ctx: ^Context) {
-        if ctx.current_cam_2d != nil {
-                ctx.texture_layer += 1
-        }
         ctx.current_cam_2d = nil
 }
 

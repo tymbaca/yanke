@@ -168,6 +168,12 @@ default_camera_2d :: proc() -> Camera_2D {
 	return {offset = {}, target = {}, rotation = 0, zoom = 1}
 }
 
+world_to_screen :: proc(cam: Camera_2D, world: vec2) -> vec2 {
+	model := camera_2d_model(cam)
+	p := model * vec4{world.x, world.y, 0, 1}
+	return {p.x, p.y}
+}
+
 // same as raylib's GetCameraMatrix2D: screen = offset + zoom * R(rotation) * (pos - target)
 @(private)
 camera_2d_model :: proc(cam: Camera_2D) -> mat4 {
